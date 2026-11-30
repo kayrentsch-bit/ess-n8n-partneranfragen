@@ -1,0 +1,173 @@
+{
+  "name": "ESS – Partnerbewerbungen aus Ordner einlesen (Read Files from Disk)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b3b5ae34-96e3-438c-ae12-df855a6c415a",
+      "name": "Manuell starten",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/bewerbungen/*.csv",
+        "options": {}
+      },
+      "id": "6a84882b-d31e-42a2-b4eb-2fb3ebea80bf",
+      "name": "Read Files from Disk",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "delimiter": ",",
+          "headerRow": true
+        }
+      },
+      "id": "77bdfbb8-7b3a-4ec0-8efa-2ffc1fb764e6",
+      "name": "CSV auslesen",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Regelbasierte Vorbewertung – gleiche Kriterien wie im Hauptprojekt, aber ohne KI\nconst punkteSelbst = { 'Ja, mit Gewerbe/Firma': 25, 'Nein, aber in Planung': 10 };\nconst punkteTermin = { 'Ja, umfangreich': 25, 'Etwas': 12 };\n\nconst ergebnis = $input.all().map(({ json: b }) => {\n  const name = (b['Vor- und Nachname'] || '').trim();\n  if (!name) return null; // leere Zeilen überspringen\n\n  const selbst = b['Sind Sie selbstständig tätig?'] || '';\n  const termin = b['Erfahrung mit Telefonakquise / Terminierung'] || '';\n  const jahre = Number(b['Vertriebserfahrung in Jahren']) || 0;\n  const termine = Number(b['Wie viele Termine pro Monat halten Sie für realistisch?']) || 0;\n\n  let score = 0;\n  const notizen = [];\n\n  score += punkteSelbst[selbst] ?? 0;\n  score += punkteTermin[termin] ?? 0;\n  score += jahre >= 5 ? 15 : jahre >= 2 ? 10 : jahre >= 1 ? 5 : 0;\n\n  if (termine > 60) { score += 5; notizen.push('Terminzahl unrealistisch hoch'); }\n  else score += termine >= 15 ? 15 : termine >= 8 ? 10 : termine >= 1 ? 5 : 0;\n\n  // Vollständigkeit\n  if ((b['Bisherige Tätigkeit / Branche'] || '').length > 20) score += 5;\n  if ((b['Welche Zielgruppe erreichen Sie?'] || '').length > 5) score += 5;\n\n  let kategorie = score >= 70 ? 'A' : score >= 45 ? 'B' : 'C';\n  if (selbst === 'Nein, und auch nicht geplant') { kategorie = 'C'; notizen.push('nicht selbstständig'); }\n  else if (selbst === 'Nein, aber in Planung' && kategorie === 'A') { kategorie = 'B'; notizen.push('Gewerbe klären'); }\n\n  return {\n    Name: name,\n    'E-Mail': (b['E-Mail'] || '').trim().toLowerCase(),\n    Telefon: b['Telefon'] || '',\n    Region: `${b['PLZ'] || ''} ${b['Ort'] || ''}`.trim(),\n    Selbstständig: selbst,\n    Score: score,\n    Kategorie: kategorie,\n    Hinweise: notizen.join('; '),\n  };\n}).filter(Boolean);\n\n// Dubletten (gleiche E-Mail) entfernen, beste Bewertung behalten\nconst proMail = new Map();\nfor (const e of ergebnis) {\n  const alt = proMail.get(e['E-Mail']);\n  if (!alt || e.Score > alt.Score) proMail.set(e['E-Mail'], e);\n}\n\nreturn [...proMail.values()]\n  .sort((a, b) => b.Score - a.Score)\n  .map(json => ({ json }));"
+      },
+      "id": "29ba0a25-6635-4c0b-a59f-dee0deccc1d3",
+      "name": "Bewerten, Dubletten entfernen, sortieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "=bewertung_{{ $now.toFormat('yyyy-MM-dd_HHmm') }}.csv"
+        }
+      },
+      "id": "1c046d53-53e7-4a07-9603-c4e0e3bd5594",
+      "name": "In CSV umwandeln",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/ergebnis/bewertung_{{ $now.toFormat('yyyy-MM-dd_HHmm') }}.csv",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "23520c79-89e2-41e7-9465-1a0d190c37d5",
+      "name": "Write File to Disk",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Partnerbewerbungen aus Ordner einlesen\nLiest alle CSV-Dateien aus **/files/bewerbungen/**,\nbewertet jede Bewerbung (A/B/C), entfernt Dubletten\nund speichert eine sortierte Liste in **/files/ergebnis/**.\n\nVoraussetzung: Volume /files und\nN8N_RESTRICT_FILE_ACCESS_TO=/files",
+        "height": 220,
+        "width": 520,
+        "color": 5
+      },
+      "id": "44c5ab17-d5aa-46d6-b6ae-7cbf7b97b8a7",
+      "name": "Notiz",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Manuell starten": {
+      "main": [
+        [
+          {
+            "node": "Read Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "CSV auslesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CSV auslesen": {
+      "main": [
+        [
+          {
+            "node": "Bewerten, Dubletten entfernen, sortieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bewerten, Dubletten entfernen, sortieren": {
+      "main": [
+        [
+          {
+            "node": "In CSV umwandeln",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "In CSV umwandeln": {
+      "main": [
+        [
+          {
+            "node": "Write File to Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}

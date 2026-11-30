@@ -1,0 +1,6 @@
+Name,E-Mail,Telefon,Region,Selbstständig,Score,Kategorie,Hinweise
+Markus Feldmann,markus.feldmann@example.com,0170 1111111,50667 Köln,"Ja, mit Gewerbe/Firma",90,A,
+Kevin Brandt,k.brandt@example.com,0174 5555555,44135 Dortmund,"Ja, mit Gewerbe/Firma",70,A,Terminzahl unrealistisch hoch
+Tobias Wendt,t.wendt@example.com,0172 3333333,80331 München,"Ja, mit Gewerbe/Firma",67,B,
+Sabine Kranz,s.kranz@example.com,0171 2222222,53111 Bonn,"Nein, aber in Planung",57,B,
+Lena Hoffmann,lena.h@example.com,0173 4444444,10115 Berlin,"Nein, und auch nicht geplant",15,C,nicht selbstständig
