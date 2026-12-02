@@ -1,7 +1,7 @@
-Testfall,Erwartet,Vor- und Nachname,Firma (falls vorhanden),E-Mail,Telefon,PLZ,Ort,Sind Sie selbstständig tätig?,Vertriebserfahrung in Jahren,Erfahrung mit Telefonakquise / Terminierung,Bisherige Tätigkeit / Branche,Welche Zielgruppe erreichen Sie?,Wie viele Termine pro Monat halten Sie für realistisch?,Nachricht an uns
-1,A,Markus Feldmann,Feldmann Vertrieb e.K.,markus.feldmann@example.com,0170 1111111,50667,Köln,"Ja, mit Gewerbe/Firma",8,"Ja, umfangreich","Seit 8 Jahren selbstständig im B2B-Telefonvertrieb, vorher Außendienst Heizungstechnik",Handwerksbetriebe und Gewerbekunden im Rheinland,25,Ich suche ein zweites Standbein mit seriösem Produkt.
-2,B,Sabine Kranz,,s.kranz@example.com,0171 2222222,53111,Bonn,"Nein, aber in Planung",4,Etwas,"Kundenberaterin bei einer Versicherung, möchte mich selbstständig machen","Privatkunden, einige Gewerbekunden",15,
-3,B,Tobias Wendt,Wendt Consulting,t.wendt@example.com,0172 3333333,80331,München,"Ja, mit Gewerbe/Firma",2,Etwas,Unternehmensberatung für kleine Firmen,Mittelstand,10,Wie läuft die Vergütung ab?
-4,C,Lena Hoffmann,,lena.h@example.com,0173 4444444,10115,Berlin,"Nein, und auch nicht geplant",1,Nein,"Studentin, suche einen Nebenjob",,5,Gibt es eine Festanstellung?
-5,Dublette,Markus Feldmann,Feldmann Vertrieb e.K.,markus.feldmann@example.com,0170 1111111,50667,Köln,"Ja, mit Gewerbe/Firma",8,"Ja, umfangreich",wie Testfall 1,wie Testfall 1,25,Zweite Einsendung
-6,A oder B + Prüfhinweis,Kevin Brandt,Brandt Direktmarketing,k.brandt@example.com,0174 5555555,44135,Dortmund,"Ja, mit Gewerbe/Firma",3,"Ja, umfangreich",Callcenter-Teamleiter,alle,150,Ich schaffe locker 150 Termine im Monat.
+Nr,Vorname,Nachname,E-Mail,Telefon,PLZ,Region,Selbststaendig,Erfahrung_Jahre,Hintergrund,Zielgruppe,Termine_pro_Monat,Stunden_pro_Woche,Erwartet,Erwartete Aktion
+1,Thomas,Beispiel,test1@example.org,0170 0000001,50667,NRW,Ja,6,"Seit 6 Jahren selbstständiger Terminierer für Außendienste im B2B, davor Callcenter-Teamleiter",Beides,25,25,A,Einladung automatisch + Telegram-Info + Protokoll
+2,Sandra,Beispiel,test2@example.org,0170 0000002,80331,Bayern,In Planung,0,"Bisher Verwaltung, möchte sich selbstständig machen",Noch keine,20,15,B,Telegram-Freigabe der Rückfragen
+3,Jonas,Beispiel,test3@example.org,0170 0000003,20095,Hamburg,Ja,0.5,"Selbstständiger Versicherungsmakler, Kunden kommen meist auf Empfehlung",Privatkunden,15,12,B,Telegram-Freigabe der Rückfragen
+4,Lea,Beispiel,test4@example.org,0170 0000004,04109,Sachsen,Nein,0,"Studentin, suche einen Nebenjob",Noch keine,10,8,C,Absage nur als Entwurf + Telegram-Info
+5,Thomas,Beispiel,test1@example.org,0170 0000001,50667,NRW,Ja,6,"(Fall 1 erneut abgeschickt)",Beides,25,25,Dublette,keine Mail + Telegram-Hinweis + Protokoll
+6,Kevin,Beispiel,test6@example.org,0170 0000006,10115,Berlin,Ja,2,"Callcenter Inbound und Outbound",Gewerbekunden,150,40,A oder B + Prüfhinweis,bei B Telegram-Freigabe

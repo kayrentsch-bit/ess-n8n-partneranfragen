@@ -1,18 +1,183 @@
 {
-  "name": "ESS – Partneranfragen automatisch qualifizieren",
+  "name": "ESS Partneranfragen – Vorqualifizierung mit AI Agent, RAG und menschlicher Freigabe",
   "nodes": [
     {
       "parameters": {
+        "content": "## 1) Dokumente in den Simple Vector Store speichern\nEinmal manuell ausführen – und nach jedem Neustart von n8n bzw. Docker erneut, denn der Simple Vector Store hält die Daten nur im Arbeitsspeicher.\n\nOperation Mode **Insert Documents**, Memory Key `ess_partner_wissen`, Embedding Batch Size 200 (Standard). Default Data Loader: Type of Data JSON, Text Splitting Simple. Embeddings: Ollama `qwen3-embedding:0.6b` (vorher `ollama pull qwen3-embedding:0.6b`).",
+        "height": 520,
+        "width": 900,
+        "color": 5
+      },
+      "id": "23fed373-c40a-519c-a6f3-c541a86c6113",
+      "name": "Notiz Wissensbasis",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2) AI Agent mit Simple Vector Store als Tool\nDer Agent (Ollama `llama3.2:3b`) durchsucht die Wissensbasis über das Tool **Retrieve Documents (As Tool for AI Agent)** – gleicher Memory Key, gleiches Embedding-Modell, Limit 4, Include Metadata an, Rerank aus. Danach entscheiden feste Regeln über A/B/C.",
+        "height": 720,
+        "width": 640,
+        "color": 4
+      },
+      "id": "9ab55a7a-71cb-5dcc-a8ed-353233791043",
+      "name": "Notiz Bewertung",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3) KI-Chat mit dem Vector Store (Test)\nChat Trigger → AI Agent → Simple Vector Store (Tool) → Ollama. Über den Chat-Button in n8n kann man der Wissensbasis Fragen stellen, z. B. „Wie viele Termine pro Monat sind realistisch?“",
+        "height": 560,
+        "width": 900,
+        "color": 6
+      },
+      "id": "b0a1a841-93b0-5768-acf1-5235ff508785",
+      "name": "Notiz Chat",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4) ERWEITERUNG: Menschliche Freigabe + Protokoll\n**B-Fälle:** Die Rückfragen formuliert die KI. Bevor sie an den Bewerber gehen, kommt eine Telegram-Nachricht mit den Fragen und den Buttons *Senden* / *Nicht senden* (Send and Wait, Zeitlimit 24 h).\n- freigegeben → Mail wird versendet\n- abgelehnt oder keine Antwort → nur Gmail-Entwurf, nichts geht raus\n\nJede Aktion (Einladung, Freigabe, Entwurf, Dublette, Fehler) landet im Blatt **Protokoll** (Audit-Log). Status und Freigabe werden im Blatt **Bewerbungen** nachgetragen.",
+        "height": 1060,
+        "width": 1480,
+        "color": 3
+      },
+      "id": "f9e410c7-c7a2-5ae6-97c1-c56b54952145",
+      "name": "Notiz Erweiterung Freigabe",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2040,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5) ERWEITERUNG: Fehlerbehandlung\nBricht eine Ausführung ab (z. B. Google oder Gmail nicht erreichbar), startet der Error Trigger: Telegram-Alarm an Kay und Eintrag im Protokoll.\n\n**Wichtig:** In den Workflow-Settings unter *Error Workflow* diesen Workflow selbst auswählen. Der Error Trigger greift nur bei aktiven (Production-)Ausführungen.",
+        "height": 460,
+        "width": 900,
+        "color": 2
+      },
+      "id": "8fe82500-6514-58ff-9e96-daa6c49bc391",
+      "name": "Notiz Fehlerbehandlung",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        1100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6fbca9e2-e47c-513f-914e-6ac930b1a4e3",
+      "name": "Wissensbasis laden (manuell)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -180,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const texte = [\n  {\n    quelle: 'Anforderungsprofil Vertriebspartner',\n    text: `Die ESS MODERN AG arbeitet ausschließlich mit selbstständigen Vertriebspartnern zusammen. Eine Festanstellung, ein Minijob oder eine Tätigkeit als Werkstudent ist nicht möglich. Voraussetzung ist ein angemeldetes Gewerbe oder eine bestehende selbstständige Tätigkeit. Bewerber, deren Selbstständigkeit erst in Planung ist, können aufgenommen werden, sobald das Gewerbe angemeldet ist.\nAufgabe der Partner ist es, telefonisch qualifizierte Beratungstermine zu vereinbaren und diese bei der ESS MODERN AG einzureichen. Die Beratung vor Ort übernimmt ESS. Partner arbeiten von zu Hause oder aus einem eigenen Büro, eine feste Region ist nicht nötig.`\n  },\n  {\n    quelle: 'Bewertungsleitfaden Erfahrung',\n    text: `Am höchsten zählt Erfahrung in der telefonischen Terminvereinbarung, also Outbound-Telefonie, Kaltakquise oder Terminierung für einen Außendienst. Erfahrung im Callcenter, im Telefonverkauf oder als Handelsvertreter mit eigener Akquise ist ebenfalls sehr wertvoll.\nAllgemeine Vertriebserfahrung ohne Telefonakquise (zum Beispiel Ladenverkauf oder Kundenservice nur inbound) zählt mittel. Quereinsteiger ohne Vertriebserfahrung sind nicht ausgeschlossen, brauchen aber eine Einarbeitung und landen in der Regel in der Kategorie Rückfragen.\nMehrjährige Erfahrung (ab drei Jahren) im Telefonvertrieb ist ein starkes Signal. Weniger als ein Jahr gilt als geringe Erfahrung.`\n  },\n  {\n    quelle: 'Richtwerte Termine und Zeiteinsatz',\n    text: `Als realistischer Richtwert gelten etwa 20 vereinbarte Beratungstermine pro Partner und Monat. Angaben zwischen 10 und 40 Terminen pro Monat sind plausibel. Angaben über 60 Terminen pro Monat sind für einen einzelnen Partner unrealistisch und sollten kritisch hinterfragt werden, denn sie deuten auf Selbstüberschätzung oder ein Missverständnis hin.\nFür 20 Termine im Monat braucht ein Partner erfahrungsgemäß mindestens 15 bis 20 Stunden Telefonzeit pro Woche. Weniger als 10 Stunden pro Woche reichen in der Regel nicht für eine dauerhafte Zusammenarbeit.`\n  },\n  {\n    quelle: 'Zielgruppe und Gesprächsführung',\n    text: `Die Termine werden mit Entscheidern vereinbart, die eine Beratung durch die ESS MODERN AG wünschen. Erfahrung mit Gewerbekunden ist hilfreich, weil dort Entscheider oft schwer zu erreichen sind und Einwände professionell behandelt werden müssen. Erfahrung mit Privatkunden ist ebenfalls nützlich. Wer bereits mit beiden Zielgruppen gearbeitet hat, ist besonders flexibel einsetzbar.\nWichtig sind ein seriöses Auftreten am Telefon, sauberes Einhalten von Datenschutz und Wettbewerbsrecht (keine Anrufe ohne Einwilligung bei Privatpersonen) und eine verlässliche Dokumentation der Termine.`\n  },\n  {\n    quelle: 'Typische Rückfragen an Bewerber',\n    text: `Wenn Angaben unklar sind, sollten gezielt Rückfragen gestellt werden. Bewährt haben sich: Seit wann und in welcher Form sind Sie selbstständig, ist das Gewerbe bereits angemeldet? Welche Erfahrung haben Sie konkret mit telefonischer Terminvereinbarung und wie viele Termine haben Sie dabei pro Woche vereinbart? Wie viele Stunden pro Woche können Sie verlässlich telefonieren? Arbeiten Sie aktuell noch für andere Auftraggeber? Wie kommen Sie auf die angegebene Anzahl an Terminen pro Monat?`\n  }\n];\nreturn texte.map(t => ({ json: t }));"
+      },
+      "id": "884eac83-99d1-5e61-8557-33512cba645d",
+      "name": "ESS-Wissenstexte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "ess_partner_wissen",
+          "mode": "id"
+        },
+        "embeddingBatchSize": 200,
+        "clearStore": true
+      },
+      "id": "39b48557-c079-5961-8798-a8e67f9de635",
+      "name": "Simple Vector Store – Wissen speichern",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        300,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3-embedding:0.6b"
+      },
+      "id": "115eab78-4c8d-53d8-a1f3-c359f027850f",
+      "name": "Ollama Embeddings (Speichern)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "simple",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "quelle",
+                "value": "={{ $json.quelle }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "574a366c-0ea4-507d-a467-6208ee46acaa",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        -180
+      ]
+    },
+    {
+      "parameters": {
         "formTitle": "Vertriebspartner werden – ESS MODERN AG",
-        "formDescription": "Sie möchten als selbstständiger Partner Beratungstermine für die ESS MODERN AG vereinbaren? Erzählen Sie uns kurz von sich. Wir melden uns innerhalb von zwei Werktagen.",
+        "formDescription": "Sie möchten als selbstständiger Partner Beratungstermine für die ESS MODERN AG vereinbaren? Erzählen Sie uns kurz von sich. Sie erhalten in Kürze eine Rückmeldung.",
         "formFields": {
           "values": [
             {
-              "fieldLabel": "Vor- und Nachname",
+              "fieldLabel": "Vorname",
+              "fieldType": "text",
               "requiredField": true
             },
             {
-              "fieldLabel": "Firma (falls vorhanden)"
+              "fieldLabel": "Nachname",
+              "fieldType": "text",
+              "requiredField": true
             },
             {
               "fieldLabel": "E-Mail",
@@ -21,50 +186,30 @@
             },
             {
               "fieldLabel": "Telefon",
+              "fieldType": "text",
               "requiredField": true
             },
             {
               "fieldLabel": "PLZ",
+              "fieldType": "text",
               "requiredField": true
             },
             {
-              "fieldLabel": "Ort",
+              "fieldLabel": "Region / Bundesland",
+              "fieldType": "text",
               "requiredField": true
             },
             {
-              "fieldLabel": "Sind Sie selbstständig tätig?",
+              "fieldLabel": "Selbstständig tätig?",
               "fieldType": "dropdown",
               "requiredField": true,
               "fieldOptions": {
                 "values": [
                   {
-                    "option": "Ja, mit Gewerbe/Firma"
+                    "option": "Ja"
                   },
                   {
-                    "option": "Nein, aber in Planung"
-                  },
-                  {
-                    "option": "Nein, und auch nicht geplant"
-                  }
-                ]
-              }
-            },
-            {
-              "fieldLabel": "Vertriebserfahrung in Jahren",
-              "fieldType": "number",
-              "requiredField": true
-            },
-            {
-              "fieldLabel": "Erfahrung mit Telefonakquise / Terminierung",
-              "fieldType": "dropdown",
-              "requiredField": true,
-              "fieldOptions": {
-                "values": [
-                  {
-                    "option": "Ja, umfangreich"
-                  },
-                  {
-                    "option": "Etwas"
+                    "option": "In Planung"
                   },
                   {
                     "option": "Nein"
@@ -73,22 +218,51 @@
               }
             },
             {
-              "fieldLabel": "Bisherige Tätigkeit / Branche",
-              "fieldType": "textarea",
-              "requiredField": true
-            },
-            {
-              "fieldLabel": "Welche Zielgruppe erreichen Sie?",
-              "fieldType": "textarea"
-            },
-            {
-              "fieldLabel": "Wie viele Termine pro Monat halten Sie für realistisch?",
+              "fieldLabel": "Jahre Erfahrung im Telefonvertrieb",
               "fieldType": "number",
               "requiredField": true
             },
             {
-              "fieldLabel": "Nachricht an uns",
-              "fieldType": "textarea"
+              "fieldLabel": "Beruflicher Hintergrund",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Was haben Sie bisher gemacht, besonders im Vertrieb oder am Telefon? Bitte nur berufliche Angaben."
+            },
+            {
+              "fieldLabel": "Erfahrung mit Zielgruppe",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Gewerbekunden"
+                  },
+                  {
+                    "option": "Privatkunden"
+                  },
+                  {
+                    "option": "Beides"
+                  },
+                  {
+                    "option": "Noch keine"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Realistische Termine pro Monat",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Verfügbare Stunden pro Woche",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Wie sind Sie auf uns aufmerksam geworden?",
+              "fieldType": "text",
+              "requiredField": false
             },
             {
               "fieldLabel": "Datenschutz",
@@ -97,7 +271,7 @@
               "fieldOptions": {
                 "values": [
                   {
-                    "option": "Ich bin mit der Verarbeitung meiner Angaben zur Bearbeitung meiner Bewerbung einverstanden."
+                    "option": "Ich willige ein, dass die ESS MODERN AG meine Angaben zur Prüfung meiner Bewerbung verarbeitet."
                   }
                 ]
               }
@@ -108,132 +282,125 @@
         "options": {
           "respondWithOptions": {
             "values": {
-              "formSubmittedText": "Vielen Dank! Ihre Bewerbung ist bei uns eingegangen. Sie hören in Kürze von uns."
+              "formSubmittedText": "Danke für Ihre Bewerbung! Sie erhalten in Kürze eine E-Mail von uns."
             }
           }
         }
       },
-      "id": "371d8c5c-8ccf-4155-a153-f852a1cb6455",
+      "id": "2685c977-c20c-5201-96cb-038838c79b88",
       "name": "Bewerbungsformular",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.2,
       "position": [
-        0,
+        -180,
         300
       ],
-      "webhookId": "50181797-e0d4-4d1d-926b-50246020aa47"
+      "webhookId": "55edb59d-059e-59e1-a8f4-2b024e5aaf8e"
     },
     {
       "parameters": {
-        "mode": "manual",
         "assignments": {
           "assignments": [
             {
-              "id": "ee1e2cb3-c82d-4120-8ecf-ae0a3d8e9920",
+              "id": "e932af14-98ad-55ea-a564-4fd471368455",
               "name": "id",
               "value": "={{ 'P-' + $now.toFormat('yyyyMMdd-HHmmss') }}",
               "type": "string"
             },
             {
-              "id": "30e2571a-d581-4bf1-864e-529ce8a3e426",
+              "id": "bf0e248e-5df8-5ab1-82f4-bbb2c8c41b1d",
               "name": "eingang",
               "value": "={{ $now.toFormat('dd.MM.yyyy HH:mm') }}",
               "type": "string"
             },
             {
-              "id": "89e663ce-fdd7-4bef-a198-ed4f4ee7005d",
-              "name": "name",
-              "value": "={{ $json['Vor- und Nachname'].trim() }}",
-              "type": "string"
-            },
-            {
-              "id": "1ccb9a07-c55f-4931-8b47-7dc91e98c933",
+              "id": "cda9c2ec-68bb-53be-8f2a-99253bd431b9",
               "name": "vorname",
-              "value": "={{ $json['Vor- und Nachname'].trim().split(' ')[0] }}",
+              "value": "={{ $json['Vorname'].trim() }}",
               "type": "string"
             },
             {
-              "id": "29d90c3e-ad38-46fa-adb9-38805548e301",
-              "name": "firma",
-              "value": "={{ $json['Firma (falls vorhanden)'] || '' }}",
+              "id": "89315314-5d39-5dbe-a5d7-e75cd29a774f",
+              "name": "nachname",
+              "value": "={{ $json['Nachname'].trim() }}",
               "type": "string"
             },
             {
-              "id": "b296bbfc-c67f-4651-92f0-bc4283a1a1e1",
+              "id": "cf9e286d-1065-5679-9d1a-bf3ccffcd468",
               "name": "email",
               "value": "={{ $json['E-Mail'].trim().toLowerCase() }}",
               "type": "string"
             },
             {
-              "id": "e4616d4c-d402-4108-89f0-1df345e182a6",
+              "id": "add6c400-5640-53a7-828f-bf3708173f2e",
               "name": "telefon",
               "value": "={{ $json['Telefon'].trim() }}",
               "type": "string"
             },
             {
-              "id": "b33b64b3-223f-40d3-bad6-58b7d975820f",
+              "id": "42914381-fbc0-5548-8d84-707407b07dd6",
               "name": "plz",
               "value": "={{ String($json['PLZ']).trim() }}",
               "type": "string"
             },
             {
-              "id": "7febcf61-92c1-4c6d-81fd-5184607864f2",
-              "name": "ort",
-              "value": "={{ $json['Ort'].trim() }}",
+              "id": "f77e8f01-0a29-5ac7-8589-a5ef6943a6f2",
+              "name": "region",
+              "value": "={{ $json['Region / Bundesland'].trim() }}",
               "type": "string"
             },
             {
-              "id": "7c9fc9ca-0ab4-4679-a779-855145bfd8e9",
+              "id": "74787641-e008-5566-88de-b7791bd5e205",
               "name": "selbststaendig",
-              "value": "={{ $json['Sind Sie selbstständig tätig?'] }}",
+              "value": "={{ $json['Selbstständig tätig?'] }}",
               "type": "string"
             },
             {
-              "id": "05080122-00b0-4177-9cf5-21a414620774",
+              "id": "c51c42dd-5239-59be-bc49-bbe61f38e176",
               "name": "erfahrung_jahre",
-              "value": "={{ Number($json['Vertriebserfahrung in Jahren']) }}",
+              "value": "={{ Number($json['Jahre Erfahrung im Telefonvertrieb']) || 0 }}",
               "type": "number"
             },
             {
-              "id": "9d6a5623-7d67-4a5a-8fc9-a947e63bee21",
-              "name": "terminierung",
-              "value": "={{ $json['Erfahrung mit Telefonakquise / Terminierung'] }}",
-              "type": "string"
-            },
-            {
-              "id": "4e5ed0ce-fcb1-4e54-a397-91e67512c7bd",
+              "id": "6e5eb363-15f8-5aa2-a342-6d4d6e7588e7",
               "name": "hintergrund",
-              "value": "={{ $json['Bisherige Tätigkeit / Branche'] }}",
+              "value": "={{ ($json['Beruflicher Hintergrund'] || '').trim() }}",
               "type": "string"
             },
             {
-              "id": "1a6ce769-a169-492e-bcb0-319f5721deaa",
+              "id": "d332237b-c1a4-5a93-ba19-6b7f26a2dfca",
               "name": "zielgruppe",
-              "value": "={{ $json['Welche Zielgruppe erreichen Sie?'] || '' }}",
+              "value": "={{ $json['Erfahrung mit Zielgruppe'] }}",
               "type": "string"
             },
             {
-              "id": "aa6751f5-2466-43b1-a8b6-a69b2585bdcd",
-              "name": "termine_monat",
-              "value": "={{ Number($json['Wie viele Termine pro Monat halten Sie für realistisch?']) }}",
+              "id": "9dd10856-e3fc-51ff-8d06-f5fc39b575f6",
+              "name": "termine_pro_monat",
+              "value": "={{ Number($json['Realistische Termine pro Monat']) || 0 }}",
               "type": "number"
             },
             {
-              "id": "7b16d186-061c-4202-b06c-d411807e13d0",
-              "name": "nachricht",
-              "value": "={{ $json['Nachricht an uns'] || '' }}",
+              "id": "e9f984df-7528-5208-ab8d-7d62c81669e9",
+              "name": "stunden_pro_woche",
+              "value": "={{ Number($json['Verfügbare Stunden pro Woche']) || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "73758ddf-64ee-5d65-9400-efa6ea28a615",
+              "name": "aufmerksam_durch",
+              "value": "={{ ($json['Wie sind Sie auf uns aufmerksam geworden?'] || '').trim() }}",
               "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "85f832c2-3b52-4b3e-820c-10096820554b",
+      "id": "cb5f4b33-be48-585b-850f-e6239390d41b",
       "name": "Daten aufbereiten",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        220,
+        40,
         300
       ]
     },
@@ -241,13 +408,13 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "mode": "id",
-          "value": "HIER_GOOGLE_SHEET_ID_EINTRAGEN"
+          "value": "HIER_GOOGLE_SHEET_ID_EINTRAGEN",
+          "mode": "id"
         },
         "sheetName": {
           "__rl": true,
-          "mode": "name",
-          "value": "Bewerbungen"
+          "value": "Bewerbungen",
+          "mode": "name"
         },
         "filtersUI": {
           "values": [
@@ -257,23 +424,22 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "returnFirstMatch": true
+        }
       },
-      "id": "e2be4d00-0160-43f2-be0d-86d55a47a7a8",
+      "id": "5c49437a-3c00-5e9b-a395-7a1ee33dbdd2",
       "name": "Dublettenprüfung",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        440,
+        260,
         300
       ],
       "alwaysOutputData": true,
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "",
-          "name": "Google Sheets account"
-        }
-      }
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -286,95 +452,134 @@
           },
           "conditions": [
             {
-              "id": "d6a83f45-64b7-4a20-9d9d-3c3533f71a4e",
+              "id": "f98e91e6-f0fb-50f1-9747-6f354ed38e7c",
               "leftValue": "={{ $json['E-Mail'] }}",
-              "rightValue": "",
               "operator": {
                 "type": "string",
                 "operation": "notEmpty",
                 "singleValue": true
-              }
+              },
+              "rightValue": ""
             }
           ],
           "combinator": "and"
         },
         "options": {}
       },
-      "id": "245f05e1-da41-4ba4-aa9f-65754bd0539e",
+      "id": "8e980e47-cd56-526b-8351-ed9ac336853d",
       "name": "Schon beworben?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        660,
+        480,
         300
       ]
     },
     {
       "parameters": {
         "chatId": "HIER_TELEGRAM_CHAT_ID_EINTRAGEN",
-        "text": "=⚠️ Erneute Partnerbewerbung\n{{ $('Daten aufbereiten').item.json.name }} ({{ $('Daten aufbereiten').item.json.email }}) hat sich noch einmal beworben.\nErste Bewerbung: {{ $json['Eingang'] }}, Kategorie {{ $json['Kategorie'] }}.\nKeine automatische Antwort versendet.",
+        "text": "={{ '⚠️ Doppelte Bewerbung\\n' + $('Daten aufbereiten').first().json.vorname + ' ' + $('Daten aufbereiten').first().json.nachname.charAt(0) + '. hat das Formular erneut abgeschickt. Erste Bewerbung: ' + ($json['ID'] || '?') + '. Es wurde keine Mail verschickt.' }}",
         "additionalFields": {
           "appendAttribution": false
         }
       },
-      "id": "c582ef4f-0be4-4861-a97b-10039df0263e",
-      "name": "Hinweis Dublette",
+      "id": "5e102f1c-584c-5886-8b0b-eaa1395beddf",
+      "name": "Telegram: Hinweis Dublette",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        880,
-        100
+        720,
+        60
       ],
-      "credentials": {
-        "telegramApi": {
-          "id": "",
-          "name": "Telegram account"
-        }
-      }
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.openai.com/v1/chat/completions",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "openAiApi",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: 'gpt-4o-mini', temperature: 0.2, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: \"Du bist Assistent der Vertriebspartnersteuerung der ESS MODERN AG (Horw, Schweiz).\\nESS gewinnt selbstständige Vertriebspartner, die Beratungstermine (Herstellerberatungen)\\nmit Interessenten vereinbaren und bei ESS einreichen. Bezahlt wird nach eingereichten,\\nqualifizierten Terminen. Ein guter Partner schafft etwa 20 Termine im Monat.\\n\\nBewerte eine Partnerbewerbung nach diesen Kriterien (Punkte gesamt 0–100):\\n\\n1. Selbstständigkeit (max. 25): Gewerbe/Firma vorhanden = 25, in Planung = 10, nein = 0.\\n   ESS stellt keine Festangestellten ein. Ohne selbstständige Tätigkeit keine Zusammenarbeit.\\n2. Erfahrung Telefonakquise/Terminierung (max. 25): umfangreich = 25, etwas = 12, keine = 0.\\n3. Vertriebserfahrung in Jahren (max. 15): ab 5 Jahre = 15, 2–4 Jahre = 10, 1 Jahr = 5, 0 = 0.\\n4. Realistische Kapazität Termine/Monat (max. 15): 15–40 = 15, 8–14 = 10, 1–7 = 5.\\n   Mehr als 60 Termine im Monat von einer Einzelperson ist unrealistisch = 5 und als Risiko nennen.\\n5. Passung von Hintergrund und Zielgruppe (max. 15): Erfahrung mit erklärungsbedürftigen\\n   Produkten, Gewerbekunden, Handwerk, Energie oder Immobilien = hoch.\\n6. Qualität der Angaben (max. 5): vollständig, konkret, seriös.\\n\\nAntworte ausschließlich mit gültigem JSON in genau diesem Format:\\n{\\n  \\\"score\\\": <Zahl 0-100>,\\n  \\\"begruendung\\\": \\\"<2-3 Sätze, sachlich>\\\",\\n  \\\"staerken\\\": [\\\"...\\\"],\\n  \\\"risiken\\\": [\\\"...\\\"],\\n  \\\"rueckfragen\\\": [\\\"<konkrete Frage an den Bewerber, max. 3>\\\"]\\n}\\nErfinde keine Angaben. Wenn etwas fehlt, nenne es als Rückfrage.\" }, { role: 'user', content: 'Partnerbewerbung:\\n' + '- Region: ' + $('Daten aufbereiten').item.json.plz + ' ' + $('Daten aufbereiten').item.json.ort + '\\n' + '- Selbstständig: ' + $('Daten aufbereiten').item.json.selbststaendig + '\\n' + '- Vertriebserfahrung (Jahre): ' + $('Daten aufbereiten').item.json.erfahrung_jahre + '\\n' + '- Erfahrung Telefonakquise/Terminierung: ' + $('Daten aufbereiten').item.json.terminierung + '\\n' + '- Bisherige Tätigkeit / Branche: ' + $('Daten aufbereiten').item.json.hintergrund + '\\n' + '- Erreichbare Zielgruppe: ' + $('Daten aufbereiten').item.json.zielgruppe + '\\n' + '- Realistische Termine pro Monat: ' + $('Daten aufbereiten').item.json.termine_monat + '\\n' + '- Nachricht: ' + $('Daten aufbereiten').item.json.nachricht } ] }) }}",
+        "promptType": "define",
+        "text": "=Bitte bewerte diese Bewerbung:\nSelbstständig tätig: {{ $('Daten aufbereiten').first().json.selbststaendig }}\nJahre Erfahrung im Telefonvertrieb: {{ $('Daten aufbereiten').first().json.erfahrung_jahre }}\nBeruflicher Hintergrund: {{ $('Daten aufbereiten').first().json.hintergrund || '(keine Angabe)' }}\nErfahrung mit Zielgruppe: {{ $('Daten aufbereiten').first().json.zielgruppe }}\nRealistische Termine pro Monat: {{ $('Daten aufbereiten').first().json.termine_pro_monat }}\nVerfügbare Stunden pro Woche: {{ $('Daten aufbereiten').first().json.stunden_pro_woche }}\nRegion: {{ $('Daten aufbereiten').first().json.region }}",
         "options": {
-          "timeout": 60000
+          "systemMessage": "Du bewertest Bewerbungen von Vertriebspartnern für die ESS MODERN AG.\n\nGehe immer so vor:\n1. Durchsuche zuerst mit dem Tool die Wissensdatenbank nach den Anforderungen und Richtwerten, die zu dieser Bewerbung passen (z. B. Selbstständigkeit, Erfahrung, Termine pro Monat, Zeiteinsatz). Bewerte nie ohne vorherige Suche.\n2. Bewerte dann ausschließlich die fachlichen Angaben nach diesen sechs Kriterien:\n   - selbststaendigkeit (0-20): bestehende selbstständige Tätigkeit bzw. Gewerbe\n   - erfahrung (0-25): Erfahrung mit telefonischer Terminvereinbarung und Telefonvertrieb\n   - zielgruppe (0-15): Erfahrung mit Gewerbe- und/oder Privatkunden\n   - verfuegbarkeit (0-15): verfügbare Stunden pro Woche\n   - plausibilitaet (0-15): Sind die geplanten Termine pro Monat realistisch?\n   - hintergrund (0-10): Gesamteindruck des beruflichen Hintergrunds\n   Der Gesamtscore ist die Summe (0-100). Was in der Wissensdatenbank steht, gilt vor deinem Allgemeinwissen.\n3. Antworte am Ende nur mit JSON, ohne weiteren Text, in genau diesem Format:\n{\"score\": 0, \"kriterien\": {\"selbststaendigkeit\": 0, \"erfahrung\": 0, \"zielgruppe\": 0, \"verfuegbarkeit\": 0, \"plausibilitaet\": 0, \"hintergrund\": 0}, \"begruendung\": \"zwei bis drei Sätze\", \"staerken\": [\"...\"], \"risiken\": [\"...\"], \"rueckfragen\": [\"höchstens drei konkrete Fragen an den Bewerber, in der Sie-Form\"]}",
+          "maxIterations": 5,
+          "returnIntermediateSteps": true
         }
       },
-      "id": "cfe7d8ed-0b8b-4b1c-b844-f4c99b457ca8",
-      "name": "KI-Bewertung (OpenAI)",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "id": "5b6640b0-d2ac-5d29-bde7-8c1f9813d417",
+      "name": "AI Agent: Bewerbung bewerten",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
       "position": [
-        880,
-        400
+        960,
+        420
       ],
-      "credentials": {
-        "openAiApi": {
-          "id": "",
-          "name": "OpenAI account"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 2,
+      "waitBetweenTries": 3000,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// Bewerberdaten aus dem Formular (ohne KI)\nconst b = $('Daten aufbereiten').item.json;\n\n// KI-Antwort lesen – wenn das schiefgeht, landet die Bewerbung in B zur manuellen Prüfung\nlet ki = {};\nlet kiFehler = false;\ntry {\n  ki = JSON.parse($json.choices[0].message.content);\n} catch (e) {\n  kiFehler = true;\n}\n\nlet score = Number(ki.score);\nif (!Number.isFinite(score) || score < 0 || score > 100) {\n  kiFehler = true;\n  score = 0;\n}\n\n// Feste Regeln: die KI schlägt vor, die Einstufung bleibt nachvollziehbar\nlet kategorie = score >= 70 ? 'A' : score >= 45 ? 'B' : 'C';\nconst hinweise = [];\n\nif (b.selbststaendig === 'Nein, und auch nicht geplant') {\n  kategorie = 'C';\n  hinweise.push('Keine selbstständige Tätigkeit geplant – Grundvoraussetzung fehlt');\n} else if (b.selbststaendig === 'Nein, aber in Planung' && kategorie === 'A') {\n  kategorie = 'B';\n  hinweise.push('Selbstständigkeit erst in Planung – vor Vertragsschluss klären');\n}\nif (b.termine_monat > 60) {\n  hinweise.push('Angegebene Terminzahl unrealistisch hoch');\n}\nif (kiFehler) {\n  kategorie = 'B';\n  hinweise.push('KI-Bewertung nicht auswertbar – bitte manuell prüfen');\n}\n\nconst liste = (x) => Array.isArray(x) ? x.filter(Boolean) : [];\nlet rueckfragen = liste(ki.rueckfragen).slice(0, 3);\nif (kategorie === 'B' && rueckfragen.length === 0) {\n  rueckfragen = ['Wie viele Stunden pro Woche können Sie für die Terminierung einplanen?'];\n}\nif (b.selbststaendig === 'Nein, aber in Planung' && kategorie === 'B') {\n  rueckfragen.unshift('Bis wann planen Sie die Anmeldung Ihres Gewerbes?');\n  rueckfragen = rueckfragen.slice(0, 3);\n}\n\nconst status = { A: 'Einladung versendet', B: 'Rückfragen versendet', C: 'Absage-Entwurf erstellt' }[kategorie];\n\nreturn {\n  json: {\n    'ID': b.id,\n    'Eingang': b.eingang,\n    'Name': b.name,\n    'Firma': b.firma,\n    'E-Mail': b.email,\n    'Telefon': b.telefon,\n    'PLZ': b.plz,\n    'Ort': b.ort,\n    'Selbstständig': b.selbststaendig,\n    'Vertriebserfahrung (Jahre)': b.erfahrung_jahre,\n    'Terminierung': b.terminierung,\n    'Hintergrund': b.hintergrund,\n    'Zielgruppe': b.zielgruppe,\n    'Termine/Monat': b.termine_monat,\n    'Nachricht': b.nachricht,\n    'Score': score,\n    'Kategorie': kategorie,\n    'Begründung': ki.begruendung || '',\n    'Stärken': liste(ki.staerken).join('; '),\n    'Risiken': liste(ki.risiken).join('; '),\n    'Rückfragen': rueckfragen.join('\\n'),\n    'Hinweise': hinweise.join('; '),\n    'Status': status,\n  },\n};"
+        "model": "llama3.2:3b",
+        "options": {
+          "temperature": 0.2
+        }
       },
-      "id": "b53f55a2-b61b-4462-bb27-177ebc06a600",
+      "id": "950f9014-1b44-5638-b82b-9f158093f78f",
+      "name": "Ollama Chat Model (Bewertung)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        760,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Nutze die Wissensdatenbank der ESS MODERN AG, um eine Bewerbung zu bewerten. Sie enthält das Anforderungsprofil für Vertriebspartner, den Bewertungsleitfaden zur Erfahrung, Richtwerte für Termine pro Monat und Zeiteinsatz, Hinweise zur Zielgruppe und typische Rückfragen.",
+        "memoryKey": {
+          "__rl": true,
+          "value": "ess_partner_wissen",
+          "mode": "id"
+        },
+        "topK": 4,
+        "includeDocumentMetadata": true,
+        "useReranker": false
+      },
+      "id": "8eb64198-b1b3-5ec3-951f-916b731183d2",
+      "name": "Wissensbasis ESS (Bewertung)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        1000,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3-embedding:0.6b"
+      },
+      "id": "9a081254-8e36-5ec8-baeb-dc6590ed8a80",
+      "name": "Ollama Embeddings (Bewertung)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        840
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $('Daten aufbereiten').first().json;\nconst agent = $input.first().json;\n\n// 1) Hat der Agent die Wissensbasis wirklich durchsucht? Welche Quellen kamen zurück?\nconst schritte = JSON.stringify(agent.intermediateSteps || []);\nconst gesucht = (agent.intermediateSteps || []).length > 0;\nconst quellen = [...new Set([...schritte.matchAll(/quelle\\\\*\"\\s*:\\s*\\\\*\"([^\"\\\\]+)/g)].map(m => m[1]))].join(', ');\n\n// 2) JSON aus der Agent-Antwort lesen – kleine Modelle setzen gern ```json davor\nlet bw = null;\ntry {\n  const text = String(agent.output || '');\n  const start = text.indexOf('{');\n  const ende = text.lastIndexOf('}');\n  bw = JSON.parse(text.slice(start, ende + 1));\n  if (typeof bw.score !== 'number') bw.score = Number(bw.score);\n  if (Number.isNaN(bw.score)) throw new Error('kein Score');\n} catch (e) {\n  bw = null;\n}\n\n// 3) Feste Regeln – die KI bewertet, entscheidet aber nicht\nconst hinweise = [];\nlet score = bw ? Math.max(0, Math.min(100, Math.round(bw.score))) : null;\nlet kategorie;\nif (score === null) { kategorie = 'B'; hinweise.push('KI-Antwort fehlerhaft – manuell prüfen'); }\nelse if (score >= 70) kategorie = 'A';\nelse if (score >= 45) kategorie = 'B';\nelse kategorie = 'C';\n\nif (b.selbststaendig === 'Nein') { kategorie = 'C'; hinweise.push('nicht selbstständig (Ausschlusskriterium)'); }\nif (b.selbststaendig === 'In Planung' && kategorie === 'A') { kategorie = 'B'; hinweise.push('Selbstständigkeit in Planung – höchstens B'); }\nif (b.termine_pro_monat > 60) hinweise.push('Terminangabe unplausibel hoch – prüfen');\nif (!gesucht && bw) {\n  if (kategorie === 'A') kategorie = 'B';\n  hinweise.push('Agent hat die Wissensbasis nicht genutzt – höchstens B, manuell prüfen');\n} else if (gesucht && !quellen && bw) {\n  // ohne ESS-Maßstab keine automatische Einladung (Fehler im ersten Testlauf gefunden)\n  if (kategorie === 'A') kategorie = 'B';\n  hinweise.push('Wissensbasis leer – höchstens B, bitte Teil 1 (Dokumente speichern) ausführen');\n}\n\nconst rueckfragen = (bw?.rueckfragen || []).slice(0, 3);\n// Erweiterung: B-Rückfragen werden von der KI formuliert und gehen erst nach Freigabe raus\nconst status = { A: 'Einladung versendet', B: 'Wartet auf Freigabe', C: 'Absage-Entwurf angelegt' }[kategorie];\n\nreturn [{\n  json: {\n    'ID': b.id,\n    'Eingang': b.eingang,\n    'Vorname': b.vorname,\n    'Nachname': b.nachname,\n    'E-Mail': b.email,\n    'Telefon': b.telefon,\n    'PLZ': b.plz,\n    'Region': b.region,\n    'Selbststaendigkeit': b.selbststaendig,\n    'Erfahrung_Jahre': b.erfahrung_jahre,\n    'Hintergrund': b.hintergrund,\n    'Zielgruppe': b.zielgruppe,\n    'Termine_pro_Monat': b.termine_pro_monat,\n    'Stunden_pro_Woche': b.stunden_pro_woche,\n    'Aufmerksam_durch': b.aufmerksam_durch,\n    'Score': score ?? '',\n    'Kategorie': kategorie,\n    'Begruendung': bw?.begruendung || '',\n    'Staerken': (bw?.staerken || []).join('; '),\n    'Risiken': (bw?.risiken || []).join('; '),\n    'Rueckfragen': rueckfragen.join('\\n'),\n    'Wissensquellen': quellen,\n    'Hinweise': hinweise.join('; '),\n    'Status': status,\n    'Freigabe': kategorie === 'B' ? 'offen' : '',\n    'KI_Modell': 'llama3.2:3b'\n  }\n}];"
+      },
+      "id": "b31f5198-3fa0-5f5d-b790-eb2e8943f8d3",
       "name": "Einstufung A/B/C",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        400
+        1420,
+        420
       ]
     },
     {
@@ -382,13 +587,13 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "mode": "id",
-          "value": "HIER_GOOGLE_SHEET_ID_EINTRAGEN"
+          "value": "HIER_GOOGLE_SHEET_ID_EINTRAGEN",
+          "mode": "id"
         },
         "sheetName": {
           "__rl": true,
-          "mode": "name",
-          "value": "Bewerbungen"
+          "value": "Bewerbungen",
+          "mode": "name"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -396,22 +601,21 @@
           "matchingColumns": [],
           "schema": []
         },
-        "options": {}
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
       },
-      "id": "3fe33576-ab18-49a2-bd57-121a13fe2de1",
+      "id": "9de67aaa-5b57-5836-899b-9e320420d033",
       "name": "In Google Sheet speichern",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1320,
-        400
+        1640,
+        420
       ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "",
-          "name": "Google Sheets account"
-        }
-      }
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -427,13 +631,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "d7446d82-9913-4f62-9042-ee3ff6e166b1",
-                    "leftValue": "={{ $('Einstufung A/B/C').item.json['Kategorie'] }}",
-                    "rightValue": "A",
+                    "id": "0fe0bffb-1158-5086-8f68-ae3368f568a9",
+                    "leftValue": "={{ $('Einstufung A/B/C').first().json.Kategorie }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
-                    }
+                    },
+                    "rightValue": "A"
                   }
                 ],
                 "combinator": "and"
@@ -451,13 +655,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "37ae4152-96bc-4e87-9d73-699ef081926b",
-                    "leftValue": "={{ $('Einstufung A/B/C').item.json['Kategorie'] }}",
-                    "rightValue": "B",
+                    "id": "d0eb53d7-a425-5e40-83db-54cb2af1c7f0",
+                    "leftValue": "={{ $('Einstufung A/B/C').first().json.Kategorie }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
-                    }
+                    },
+                    "rightValue": "B"
                   }
                 ],
                 "combinator": "and"
@@ -475,13 +679,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "d11a7847-ff25-4257-88f8-91861f6e76e9",
-                    "leftValue": "={{ $('Einstufung A/B/C').item.json['Kategorie'] }}",
-                    "rightValue": "C",
+                    "id": "bf3429e4-bfd1-57d8-9c92-d686787d8138",
+                    "leftValue": "={{ $('Einstufung A/B/C').first().json.Kategorie }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
-                    }
+                    },
+                    "rightValue": "C"
                   }
                 ],
                 "combinator": "and"
@@ -493,167 +697,851 @@
         },
         "options": {}
       },
-      "id": "ab9c959b-973b-48af-bc15-c0c403cf72de",
+      "id": "f28e146c-af48-58a6-9eb0-dd79ee39ff17",
       "name": "Nach Kategorie verteilen",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1540,
-        400
+        1860,
+        420
       ]
     },
     {
       "parameters": {
-        "sendTo": "={{ $('Daten aufbereiten').item.json.email }}",
-        "subject": "Ihre Bewerbung als Vertriebspartner – Kennenlerngespräch",
+        "sendTo": "={{ $('Einstufung A/B/C').first().json['E-Mail'] }}",
+        "subject": "Ihre Bewerbung bei der ESS MODERN AG – Einladung zum Kennenlernen",
         "emailType": "text",
-        "message": "=Hallo {{ $('Daten aufbereiten').item.json.vorname }},\n\nvielen Dank für Ihre Bewerbung als Vertriebspartner der ESS MODERN AG. Ihr Profil passt gut zu dem, was wir suchen, und ich würde Sie gern in einem kurzen Gespräch kennenlernen.\n\nSuchen Sie sich dafür einfach einen Termin aus: [Terminlink]\n\nIm Gespräch erkläre ich Ihnen, wie die Zusammenarbeit abläuft, wie Termine eingereicht und vergütet werden, und Sie können alle Fragen loswerden. Rechnen Sie mit etwa 30 Minuten.\n\nViele Grüße\n\nKay Rentsch\nVertriebspartnersteuerung\nESS MODERN AG, Horw\nkr@ess-modern.ch | +49 151 55793567",
+        "message": "=Hallo {{ $('Einstufung A/B/C').first().json.Vorname }},\n\nvielen Dank für Ihre Bewerbung als Vertriebspartner der ESS MODERN AG. Ihr Profil passt sehr gut zu dem, was wir suchen, und ich würde Sie gern in einem kurzen Kennenlerngespräch persönlich kennenlernen.\n\nSuchen Sie sich dafür einfach einen passenden Termin aus:\n[Terminlink]\n\nDas Gespräch dauert etwa 30 Minuten. Ich stelle Ihnen die Zusammenarbeit vor und beantworte Ihre Fragen.\n\nViele Grüße\nKay Rentsch\nVertriebspartnersteuerung · ESS MODERN AG\nkr@ess-modern.ch",
         "options": {
           "appendAttribution": false
         }
       },
-      "id": "0b516e21-1550-4a93-8be1-d3735552314c",
-      "name": "Einladung senden (A)",
+      "id": "798b19bf-c656-5ac3-840a-b4ba245e495b",
+      "name": "Gmail: Einladung",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1780,
-        200
+        2100,
+        160
       ],
-      "credentials": {
-        "gmailOAuth2": {
-          "id": "",
-          "name": "Gmail account"
-        }
-      },
-      "webhookId": "2e40c4f6-4727-4358-9847-e16e6ddf4533"
+      "webhookId": "4df76901-a401-411e-ab37-73b2f86ee78f",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
         "chatId": "HIER_TELEGRAM_CHAT_ID_EINTRAGEN",
-        "text": "=🟢 Neuer A-Partner: {{ $('Einstufung A/B/C').item.json['Name'] }} ({{ $('Einstufung A/B/C').item.json['PLZ'] }} {{ $('Einstufung A/B/C').item.json['Ort'] }})\nScore {{ $('Einstufung A/B/C').item.json['Score'] }} – {{ $('Einstufung A/B/C').item.json['Begründung'] }}\nTel. {{ $('Einstufung A/B/C').item.json['Telefon'] }}\nEinladung zum Kennenlernen ist raus.",
+        "text": "={{ '✅ Neuer A-Bewerber: ' + $('Einstufung A/B/C').first().json.ID + ' · ' + $('Einstufung A/B/C').first().json.Vorname + ' ' + $('Einstufung A/B/C').first().json.Nachname.charAt(0) + '. (' + $('Einstufung A/B/C').first().json.Region + ')\\nScore: ' + $('Einstufung A/B/C').first().json.Score + '\\n' + $('Einstufung A/B/C').first().json.Begruendung + '\\nWissensquellen: ' + ($('Einstufung A/B/C').first().json.Wissensquellen || '–') + '\\nEinladung ist raus.' }}",
         "additionalFields": {
           "appendAttribution": false
         }
       },
-      "id": "e06f8566-0932-4418-a480-c057755ecff9",
-      "name": "Telegram an Kay (A)",
+      "id": "c59fdc55-43f9-5dd3-8354-727e015fc095",
+      "name": "Telegram an Kay",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2000,
-        200
+        2320,
+        160
       ],
-      "credentials": {
-        "telegramApi": {
-          "id": "",
-          "name": "Telegram account"
-        }
-      }
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "sendTo": "={{ $('Daten aufbereiten').item.json.email }}",
-        "subject": "Ihre Bewerbung als Vertriebspartner – kurze Rückfragen",
+        "operation": "sendAndWait",
+        "chatId": "HIER_TELEGRAM_CHAT_ID_EINTRAGEN",
+        "message": "={{ '📝 Freigabe nötig – Rückfragen an Bewerber\\n' + 'ID: ' + $('Einstufung A/B/C').first().json.ID + ' · ' + $('Einstufung A/B/C').first().json.Vorname + ' ' + $('Einstufung A/B/C').first().json.Nachname.charAt(0) + '. (' + $('Einstufung A/B/C').first().json.Region + ')\\n' + 'Score: ' + ($('Einstufung A/B/C').first().json.Score === '' ? 'keiner' : $('Einstufung A/B/C').first().json.Score) + ' → Kategorie B\\n' + 'Begründung der KI: ' + ($('Einstufung A/B/C').first().json.Begruendung || '–') + '\\n' + ($('Einstufung A/B/C').first().json.Hinweise ? '⚠️ Hinweise: ' + $('Einstufung A/B/C').first().json.Hinweise + '\\n' : '') + '\\nDiese Fragen gehen per Mail an den Bewerber:\\n' + ($('Einstufung A/B/C').first().json.Rueckfragen || '(Standardfrage zur Telefonerfahrung)') + '\\n\\nOhne Antwort in 24 Stunden wird nur ein Entwurf angelegt.' }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Senden",
+            "disapproveLabel": "✋ Nicht senden"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "b775462e-38b5-5924-b54f-9fa88a843830",
+      "name": "Telegram: Freigabe Rückfragen",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2100,
+        460
+      ],
+      "webhookId": "f038b4c2-abdb-5010-af99-149459c5cc78"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "de78b14f-aec6-5a17-9713-24f3f6d3705f",
+              "leftValue": "={{ $json.data?.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b92c8d06-b917-5363-b91b-c7c8f3370d67",
+      "name": "Freigegeben?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2320,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Einstufung A/B/C').first().json['E-Mail'] }}",
+        "subject": "Ihre Bewerbung bei der ESS MODERN AG – kurze Rückfragen",
         "emailType": "text",
-        "message": "=Hallo {{ $('Daten aufbereiten').item.json.vorname }},\n\ndanke für Ihr Interesse an einer Zusammenarbeit mit der ESS MODERN AG. Bevor wir einen Termin vereinbaren, habe ich noch ein paar Fragen:\n\n{{ $('Einstufung A/B/C').item.json['Rückfragen'].split('\\n').map(f => '– ' + f).join('\\n') }}\n\nAntworten Sie einfach direkt auf diese E-Mail. Ich melde mich dann zeitnah bei Ihnen.\n\nViele Grüße\n\nKay Rentsch\nVertriebspartnersteuerung\nESS MODERN AG, Horw\nkr@ess-modern.ch | +49 151 55793567",
+        "message": "=Hallo {{ $('Einstufung A/B/C').first().json.Vorname }},\n\nvielen Dank für Ihr Interesse an einer Zusammenarbeit mit der ESS MODERN AG. Damit ich Ihre Bewerbung richtig einschätzen kann, habe ich noch ein paar Fragen:\n\n{{ $('Einstufung A/B/C').first().json.Rueckfragen || 'Erzählen Sie mir bitte noch etwas mehr über Ihre bisherige Erfahrung am Telefon.' }}\n\nAntworten Sie einfach auf diese E-Mail. Ich melde mich dann zeitnah bei Ihnen.\n\nViele Grüße\nKay Rentsch\nVertriebspartnersteuerung · ESS MODERN AG",
         "options": {
           "appendAttribution": false
         }
       },
-      "id": "f750e4b7-8b32-474c-a2bb-686a8e52edd5",
-      "name": "Rückfragen senden (B)",
+      "id": "9cd1700a-6f27-5379-bbb0-dfb204621c45",
+      "name": "Gmail: Rückfragen",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1780,
-        400
+        2540,
+        360
       ],
-      "credentials": {
-        "gmailOAuth2": {
-          "id": "",
-          "name": "Gmail account"
-        }
-      },
-      "webhookId": "da30fde1-87a6-4460-bf51-2bf283f52937"
+      "webhookId": "7f014e06-95bc-49b5-a0dc-a968eed39df2",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
         "resource": "draft",
-        "operation": "create",
-        "subject": "Ihre Bewerbung als Vertriebspartner",
+        "subject": "Ihre Bewerbung bei der ESS MODERN AG – kurze Rückfragen",
         "emailType": "text",
-        "message": "=Hallo {{ $('Daten aufbereiten').item.json.vorname }},\n\nvielen Dank für Ihre Bewerbung und die Zeit, die Sie sich dafür genommen haben. Wir haben uns Ihre Angaben genau angesehen und können Ihnen im Moment leider keine Zusammenarbeit anbieten. Unsere Partner arbeiten ausschließlich selbstständig und bringen in der Regel bereits Erfahrung in der Terminvereinbarung mit.\n\nSollte sich bei Ihnen etwas ändern, freuen wir uns, wieder von Ihnen zu hören.\n\nViele Grüße\n\nKay Rentsch\nVertriebspartnersteuerung\nESS MODERN AG, Horw\nkr@ess-modern.ch | +49 151 55793567",
+        "message": "=Hallo {{ $('Einstufung A/B/C').first().json.Vorname }},\n\nvielen Dank für Ihr Interesse an einer Zusammenarbeit mit der ESS MODERN AG. Damit ich Ihre Bewerbung richtig einschätzen kann, habe ich noch ein paar Fragen:\n\n{{ $('Einstufung A/B/C').first().json.Rueckfragen || 'Erzählen Sie mir bitte noch etwas mehr über Ihre bisherige Erfahrung am Telefon.' }}\n\nAntworten Sie einfach auf diese E-Mail. Ich melde mich dann zeitnah bei Ihnen.\n\nViele Grüße\nKay Rentsch\nVertriebspartnersteuerung · ESS MODERN AG",
         "options": {
-          "sendTo": "={{ $('Daten aufbereiten').item.json.email }}"
+          "sendTo": "={{ $('Einstufung A/B/C').first().json['E-Mail'] }}"
         }
       },
-      "id": "39c14ba6-f914-48dd-bb6f-230b11ef9d32",
-      "name": "Absage als Entwurf (C)",
+      "id": "8dc6246c-8b6c-5234-a3d2-7264dac4a05e",
+      "name": "Gmail: Rückfragen als Entwurf",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1780,
-        600
+        2540,
+        560
       ],
-      "credentials": {
-        "gmailOAuth2": {
-          "id": "",
-          "name": "Gmail account"
-        }
-      },
-      "webhookId": "77a2a0fc-515b-4c41-93af-8e5717359255"
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "content": "## 1 · Eingang\nFormular, Daten bereinigen, Dublette prüfen",
-        "height": 340,
-        "width": 720,
-        "color": 7
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2c9b5848-f835-5c23-b296-b1c361475062",
+              "name": "ID",
+              "value": "={{ $('Einstufung A/B/C').first().json.ID }}",
+              "type": "string"
+            },
+            {
+              "id": "964c62d1-9903-5aab-aa0b-992c2605bdbd",
+              "name": "Kategorie",
+              "value": "B",
+              "type": "string"
+            },
+            {
+              "id": "3b1824d7-f2ab-521d-942c-b5a4693cad7e",
+              "name": "Score",
+              "value": "={{ $('Einstufung A/B/C').first().json.Score }}",
+              "type": "string"
+            },
+            {
+              "id": "22d6c5e9-a601-5b68-916c-5a79ea42116c",
+              "name": "Ereignis",
+              "value": "Rückfragen versendet",
+              "type": "string"
+            },
+            {
+              "id": "856aa227-bee6-5e8c-be0a-d7ffc20293e3",
+              "name": "Status",
+              "value": "Rückfragen versendet",
+              "type": "string"
+            },
+            {
+              "id": "2339289f-225e-5857-9de4-e8cbe6c59c4b",
+              "name": "Freigabe",
+              "value": "={{ 'freigegeben per Telegram am ' + $now.toFormat('dd.MM.yyyy HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "e08660d4-6b8c-571a-9576-96c3d7e09d9e",
+              "name": "Details",
+              "value": "Mensch hat die KI-Rückfragen geprüft und freigegeben",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "76256f4d-3294-4baf-9165-ad081bbdacc1",
-      "name": "Notiz 13",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
+      "id": "2ca6bc0d-1f24-5cf1-91c0-dbb9d4ebb0dd",
+      "name": "Ergebnis: freigegeben",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        -60,
+        2760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "174a8d8e-5716-5d7b-be62-e6c01d5cf9a4",
+              "name": "ID",
+              "value": "={{ $('Einstufung A/B/C').first().json.ID }}",
+              "type": "string"
+            },
+            {
+              "id": "efcdbdd6-2073-5061-ba6a-9843d912425e",
+              "name": "Kategorie",
+              "value": "B",
+              "type": "string"
+            },
+            {
+              "id": "f5f1aa18-4fbd-5868-935b-e49a60cdacb9",
+              "name": "Score",
+              "value": "={{ $('Einstufung A/B/C').first().json.Score }}",
+              "type": "string"
+            },
+            {
+              "id": "068c45e4-6f8f-5821-90af-9f72744fcd1e",
+              "name": "Ereignis",
+              "value": "Rückfragen nicht freigegeben",
+              "type": "string"
+            },
+            {
+              "id": "1428e15a-485f-5f48-b967-e231965bf937",
+              "name": "Status",
+              "value": "Rückfragen-Entwurf angelegt – manuell bearbeiten",
+              "type": "string"
+            },
+            {
+              "id": "81721ad9-1063-5481-be1e-539cff396a8f",
+              "name": "Freigabe",
+              "value": "={{ 'nicht freigegeben oder keine Antwort in 24 h (' + $now.toFormat('dd.MM.yyyy HH:mm') + ')' }}",
+              "type": "string"
+            },
+            {
+              "id": "140e2789-8b8a-5804-8040-20649f4cdefa",
+              "name": "Details",
+              "value": "Keine Mail versendet, Entwurf liegt in Gmail",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0aa8fdb8-876c-5617-8cab-2bbeaf3574e4",
+      "name": "Ergebnis: nicht freigegeben",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2760,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "HIER_GOOGLE_SHEET_ID_EINTRAGEN",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Bewerbungen",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID": "={{ $json.ID }}",
+            "Status": "={{ $json.Status }}",
+            "Freigabe": "={{ $json.Freigabe }}"
+          },
+          "matchingColumns": [
+            "ID"
+          ],
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Freigabe",
+              "displayName": "Freigabe",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9b6e1a64-1c91-57be-8a87-9a715b33a996",
+      "name": "Status im Sheet aktualisieren",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3000,
+        360
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "Ihre Bewerbung bei der ESS MODERN AG",
+        "emailType": "text",
+        "message": "=Hallo {{ $('Einstufung A/B/C').first().json.Vorname }},\n\nvielen Dank für Ihre Bewerbung und Ihr Interesse an der ESS MODERN AG. Wir arbeiten ausschließlich mit selbstständigen Partnern zusammen, die bereits Erfahrung in der telefonischen Terminvereinbarung mitbringen. Nach Durchsicht Ihrer Angaben passt eine Zusammenarbeit derzeit leider nicht.\n\nSollte sich an Ihrer Situation etwas ändern, freuen wir uns, wenn Sie sich erneut bei uns melden.\n\nAlles Gute und viele Grüße\nKay Rentsch\nVertriebspartnersteuerung · ESS MODERN AG",
+        "options": {
+          "sendTo": "={{ $('Einstufung A/B/C').first().json['E-Mail'] }}"
+        }
+      },
+      "id": "9eae27e1-a00d-5d9c-b471-521bba49af0e",
+      "name": "Gmail: Absage als Entwurf",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2100,
+        800
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "chatId": "HIER_TELEGRAM_CHAT_ID_EINTRAGEN",
+        "text": "={{ '🗂 Absage-Entwurf liegt in Gmail: ' + $('Einstufung A/B/C').first().json.ID + ' · ' + $('Einstufung A/B/C').first().json.Vorname + ' ' + $('Einstufung A/B/C').first().json.Nachname.charAt(0) + '.\\nScore: ' + $('Einstufung A/B/C').first().json.Score + ($('Einstufung A/B/C').first().json.Hinweise ? '\\nHinweise: ' + $('Einstufung A/B/C').first().json.Hinweise : '') + '\\nBitte gegenlesen und selbst abschicken.' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "924a0e2e-2be2-5f21-8f63-008cea78f2de",
+      "name": "Telegram: Absage prüfen",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2320,
+        800
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3cd99493-32ac-5d11-aa8f-d73a5c186260",
+              "name": "ID",
+              "value": "={{ $('Einstufung A/B/C').first().json.ID }}",
+              "type": "string"
+            },
+            {
+              "id": "435008ae-d244-5cee-b5fc-59f64496fb48",
+              "name": "Kategorie",
+              "value": "A",
+              "type": "string"
+            },
+            {
+              "id": "c9c0490d-c049-5f61-9e13-31e4c7446a60",
+              "name": "Score",
+              "value": "={{ $('Einstufung A/B/C').first().json.Score }}",
+              "type": "string"
+            },
+            {
+              "id": "32743191-cc87-5954-8046-887fc1cdb3a9",
+              "name": "Ereignis",
+              "value": "Einladung versendet",
+              "type": "string"
+            },
+            {
+              "id": "51d97a3b-de6c-5e5f-8830-2ee9211d374c",
+              "name": "Details",
+              "value": "Standardtext ohne KI-Inhalt, automatisch versendet",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "168b2446-45e4-57c3-9c6c-a93145d27a83",
+      "name": "Log: Einladung",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2540,
         160
       ]
     },
     {
       "parameters": {
-        "content": "## 2 · KI-Vorqualifizierung\nNur fachliche Angaben gehen an OpenAI – keine Kontaktdaten.\nFeste Regeln im Code-Node entscheiden A/B/C.",
-        "height": 300,
-        "width": 680,
-        "color": 5
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6e31cb21-32fd-59b3-8cb5-8b4c4dc0b5a0",
+              "name": "ID",
+              "value": "={{ $('Einstufung A/B/C').first().json.ID }}",
+              "type": "string"
+            },
+            {
+              "id": "f9cbfee9-cb39-50b2-8056-d409a6a6e2f4",
+              "name": "Kategorie",
+              "value": "C",
+              "type": "string"
+            },
+            {
+              "id": "8bccec04-055f-5ea0-9079-f072d4fd79d4",
+              "name": "Score",
+              "value": "={{ $('Einstufung A/B/C').first().json.Score }}",
+              "type": "string"
+            },
+            {
+              "id": "987f05ac-ee53-5aab-b3cd-ccd883eaa953",
+              "name": "Ereignis",
+              "value": "Absage-Entwurf angelegt",
+              "type": "string"
+            },
+            {
+              "id": "83c52a23-fa61-5616-b0ad-1719c0dca3b5",
+              "name": "Details",
+              "value": "={{ 'Versand nur durch Kay. ' + ($('Einstufung A/B/C').first().json.Hinweise || '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "bf8112ee-3b4e-4de4-a937-f1a6109b7c71",
-      "name": "Notiz 14",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
+      "id": "c2035c5a-784c-5f40-80db-78df1e807d8b",
+      "name": "Log: Absage-Entwurf",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        820,
-        260
+        2540,
+        800
       ]
     },
     {
       "parameters": {
-        "content": "## 3 · Reaktion\nA: Einladung + Telegram\nB: Rückfragen\nC: nur Entwurf – ein Mensch entscheidet die Absage",
-        "height": 720,
-        "width": 480,
-        "color": 4
+        "assignments": {
+          "assignments": [
+            {
+              "id": "12bfaf33-4db1-5dcd-9683-848c3e3d061e",
+              "name": "ID",
+              "value": "={{ $json['ID'] || $('Daten aufbereiten').first().json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "918398fb-149b-571b-b3bf-e9bfa15556eb",
+              "name": "Kategorie",
+              "value": "={{ $json['Kategorie'] || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "deca0919-0947-51fc-bd80-752d248d2fe2",
+              "name": "Score",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "305669d6-fd94-5aad-91bf-dda310f43193",
+              "name": "Ereignis",
+              "value": "Dublette erkannt",
+              "type": "string"
+            },
+            {
+              "id": "b94c1c54-5e45-55d3-86ba-34689978e590",
+              "name": "Details",
+              "value": "Formular erneut abgeschickt, keine Mail versendet",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "49dc4a73-d798-478d-aa4f-c5328558206b",
-      "name": "Notiz 15",
-      "type": "n8n-nodes-base.stickyNote",
+      "id": "bbcb7266-7b7c-5e38-983a-72ca409024b5",
+      "name": "Log: Dublette",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        940,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "HIER_GOOGLE_SHEET_ID_EINTRAGEN",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Protokoll",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Zeitpunkt": "={{ $now.toFormat('dd.MM.yyyy HH:mm:ss') }}",
+            "ID": "={{ $json.ID }}",
+            "Ereignis": "={{ $json.Ereignis }}",
+            "Kategorie": "={{ $json.Kategorie }}",
+            "Score": "={{ $json.Score }}",
+            "Details": "={{ $json.Details }}",
+            "Workflow_Ausfuehrung": "={{ $execution.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Zeitpunkt",
+              "displayName": "Zeitpunkt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Ereignis",
+              "displayName": "Ereignis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Kategorie",
+              "displayName": "Kategorie",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Details",
+              "displayName": "Details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Workflow_Ausfuehrung",
+              "displayName": "Workflow_Ausfuehrung",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b0350621-963d-5a45-a179-7365009fcb39",
+      "name": "Protokoll schreiben",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3240,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {},
+      "id": "290441cf-dfb1-54e2-b9e5-cdc5cc355673",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
-        1720,
-        40
+        1420,
+        1320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cee0db5a-29ef-5ef0-896a-1d5f6aba324a",
+              "name": "ID",
+              "value": "={{ 'Ausführung ' + $json.execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "b0085ab1-0088-5bc2-a33b-7fb6af5b09f3",
+              "name": "Kategorie",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "28509d2b-ac36-50cb-950e-2e636c96d5a5",
+              "name": "Score",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "7f324145-143c-5027-a0c9-e06e86f736fe",
+              "name": "Ereignis",
+              "value": "Fehler im Workflow",
+              "type": "string"
+            },
+            {
+              "id": "a8ec0666-537a-5f85-8a95-cc9e03439d8c",
+              "name": "Details",
+              "value": "={{ ($json.execution.lastNodeExecuted || '?') + ': ' + ($json.execution.error?.message || 'unbekannter Fehler') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "680c1d58-03e0-5e7b-8902-4cc25d45ea6c",
+      "name": "Log: Fehler",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1640,
+        1320
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "HIER_TELEGRAM_CHAT_ID_EINTRAGEN",
+        "text": "={{ '🚨 Fehler im Bewerber-Workflow\\nNode: ' + ($('Error Trigger').first().json.execution.lastNodeExecuted || '?') + '\\nMeldung: ' + ($('Error Trigger').first().json.execution.error?.message || '?') + '\\nAusführung: ' + ($('Error Trigger').first().json.execution.url || $('Error Trigger').first().json.execution.id) + '\\nBitte Bewerbung im Formular-Log prüfen und ggf. manuell nachbearbeiten.' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "ee79b6f5-61e3-5056-af46-ed2c3ea5081a",
+      "name": "Telegram: Fehleralarm",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1880,
+        1220
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "93d10ef1-5c1e-520d-aec7-edd356eae7db",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -180,
+        1260
+      ],
+      "webhookId": "7267ea8d-0dbf-5010-9905-7ca5ca71e0db"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Du beantwortest Fragen zur Zusammenarbeit mit Vertriebspartnern der ESS MODERN AG. Nutze dafür immer die Wissensdatenbank. Steht die Antwort nicht darin, sag das ehrlich. Antworte auf Deutsch, kurz und verständlich, und nenne die Quelle."
+        }
+      },
+      "id": "00dd620d-8488-5e95-ba75-390a0ce2a9c6",
+      "name": "AI Agent: Wissens-Chat",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        80,
+        1260
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:3b",
+        "options": {}
+      },
+      "id": "378b519c-bb0d-543d-83e5-d1c8982c4aa1",
+      "name": "Ollama Chat Model (Chat)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        1480
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Nutze die Wissensdatenbank, um die Nutzerfrage zu beantworten.",
+        "memoryKey": {
+          "__rl": true,
+          "value": "ess_partner_wissen",
+          "mode": "id"
+        },
+        "topK": 4,
+        "includeDocumentMetadata": true,
+        "useReranker": false
+      },
+      "id": "cb278fd2-541d-507c-98b4-6b431a23e65c",
+      "name": "Wissensbasis ESS (Chat)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        220,
+        1480
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3-embedding:0.6b"
+      },
+      "id": "1f6d29ef-8a4f-53d8-b668-e01a9abb216b",
+      "name": "Ollama Embeddings (Chat)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        220,
+        1680
       ]
     }
   ],
   "connections": {
+    "Wissensbasis laden (manuell)": {
+      "main": [
+        [
+          {
+            "node": "ESS-Wissenstexte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ESS-Wissenstexte": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store – Wissen speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Embeddings (Speichern)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store – Wissen speichern",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store – Wissen speichern",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Bewerbungsformular": {
       "main": [
         [
@@ -691,21 +1579,54 @@
       "main": [
         [
           {
-            "node": "Hinweis Dublette",
+            "node": "Telegram: Hinweis Dublette",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "KI-Bewertung (OpenAI)",
+            "node": "AI Agent: Bewerbung bewerten",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "KI-Bewertung (OpenAI)": {
+    "Ollama Chat Model (Bewertung)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent: Bewerbung bewerten",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wissensbasis ESS (Bewertung)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent: Bewerbung bewerten",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Embeddings (Bewertung)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Wissensbasis ESS (Bewertung)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent: Bewerbung bewerten": {
       "main": [
         [
           {
@@ -742,43 +1663,277 @@
       "main": [
         [
           {
-            "node": "Einladung senden (A)",
+            "node": "Gmail: Einladung",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Rückfragen senden (B)",
+            "node": "Telegram: Freigabe Rückfragen",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Absage als Entwurf (C)",
+            "node": "Gmail: Absage als Entwurf",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Einladung senden (A)": {
+    "Gmail: Einladung": {
       "main": [
         [
           {
-            "node": "Telegram an Kay (A)",
+            "node": "Telegram an Kay",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram an Kay": {
+      "main": [
+        [
+          {
+            "node": "Log: Einladung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Freigabe Rückfragen": {
+      "main": [
+        [
+          {
+            "node": "Freigegeben?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Freigegeben?": {
+      "main": [
+        [
+          {
+            "node": "Gmail: Rückfragen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail: Rückfragen als Entwurf",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Rückfragen": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis: freigegeben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Rückfragen als Entwurf": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis: nicht freigegeben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis: freigegeben": {
+      "main": [
+        [
+          {
+            "node": "Status im Sheet aktualisieren",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Protokoll schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis: nicht freigegeben": {
+      "main": [
+        [
+          {
+            "node": "Status im Sheet aktualisieren",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Protokoll schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Absage als Entwurf": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Absage prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Absage prüfen": {
+      "main": [
+        [
+          {
+            "node": "Log: Absage-Entwurf",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: Hinweis Dublette": {
+      "main": [
+        [
+          {
+            "node": "Log: Dublette",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Einladung": {
+      "main": [
+        [
+          {
+            "node": "Protokoll schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Absage-Entwurf": {
+      "main": [
+        [
+          {
+            "node": "Protokoll schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Dublette": {
+      "main": [
+        [
+          {
+            "node": "Protokoll schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Fehler": {
+      "main": [
+        [
+          {
+            "node": "Protokoll schreiben",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram: Fehleralarm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log: Fehler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent: Wissens-Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model (Chat)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent: Wissens-Chat",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wissensbasis ESS (Chat)": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent: Wissens-Chat",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Embeddings (Chat)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Wissensbasis ESS (Chat)",
+            "type": "ai_embedding",
             "index": 0
           }
         ]
       ]
     }
   },
-  "active": false,
-  "settings": {
-    "executionOrder": "v1"
-  },
   "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "active": false,
   "tags": []
 }
