@@ -1,7 +1,7 @@
-Hier die Screenshots ablegen (siehe README, Abschnitt Screenshots):
+Screenshots für die README:
 
-- workflow-gesamt.png
-- formular.png
-- google-sheet.png
-- mail-einladung.png
-- telegram.png
+- workflow-gesamt.png – vorhanden (Workflow im n8n-Editor)
+- ablaufdiagramm.png – vorhanden (Quelle: ablaufdiagramm.mmd)
+- telegram-freigabe.png – Freigabe-Nachricht mit den Buttons
+- google-sheet-bewerbungen.png – Blatt Bewerbungen mit Status und Freigabe
+- google-sheet-protokoll.png – Blatt Protokoll nach dem Testlauf

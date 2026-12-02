@@ -1,0 +1,38 @@
+flowchart LR
+    classDef neu fill:#fff3cd,stroke:#d39e00,stroke-width:2px,color:#222
+    classDef ki fill:#e7f1ff,stroke:#3b6fb6,color:#222
+    classDef mensch fill:#e6f4ea,stroke:#2e7d32,stroke-width:2px,color:#222
+    classDef aus fill:#f8f9fa,stroke:#888,color:#222
+
+    subgraph T1["Teil 1 · Wissensbasis laden (manuell)"]
+      M[Manueller Start] --> WT[ESS-Wissenstexte] --> VS1[(Simple Vector Store<br/>ess_partner_wissen)]
+    end
+
+    F[Bewerbungs-<br/>formular] --> D[Daten<br/>aufbereiten] --> S{Schon im<br/>Sheet?}
+    S -- ja --> TD[Telegram:<br/>Hinweis Dublette] --> LD[Log: Dublette]
+    S -- nein --> AG[AI Agent bewertet<br/>llama3.2:3b + RAG]:::ki
+    VS1 -. Tool .-> AG
+    AG --> R[Einstufung A/B/C<br/>feste Regeln]
+    R --> G[(Sheet<br/>Bewerbungen)] --> V{Kategorie}
+
+    V -- A --> MA[Gmail: Einladung<br/>Standardtext] --> TA[Telegram-Info] --> LA[Log: Einladung]
+    V -- B --> TF[/Telegram: Freigabe<br/>Senden / Nicht senden<br/>max. 24 h/]:::mensch
+    TF --> FG{Freigegeben?}:::neu
+    FG -- ja --> MB[Gmail: Rückfragen<br/>versenden]:::neu --> EB1[Ergebnis:<br/>freigegeben]:::neu
+    FG -- nein / Zeitlimit --> MD[Gmail: Rückfragen<br/>nur Entwurf]:::neu --> EB2[Ergebnis:<br/>nicht freigegeben]:::neu
+    EB1 --> SU[(Sheet: Status +<br/>Freigabe nachtragen)]:::neu
+    EB2 --> SU
+    V -- C --> MC[Gmail: Absage<br/>nur Entwurf]:::mensch --> TC[Telegram:<br/>Absage prüfen]:::neu --> LC[Log: Absage]:::neu
+
+    LD --> P[(Sheet Protokoll<br/>Audit-Log)]:::neu
+    LA --> P
+    EB1 --> P
+    EB2 --> P
+    LC --> P
+
+    ET[Error Trigger]:::neu --> LF[Log: Fehler]:::neu --> TE[Telegram:<br/>Fehleralarm]:::neu
+    LF --> P
+
+    LEG1[gelb = Erweiterung]:::neu
+    LEG2[grün = Mensch entscheidet]:::mensch
+    LEG3[blau = KI]:::ki

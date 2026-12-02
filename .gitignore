@@ -1,0 +1,6 @@
+# Zugangsdaten niemals ins Repository
+.env
+*.env
+credentials*.json
+n8n-credentials*.json
+node_modules/
