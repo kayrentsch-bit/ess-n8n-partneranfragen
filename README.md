@@ -75,7 +75,7 @@ Die **Einladung (A)** geht weiterhin ohne Freigabe raus. Sie ist ein fester, von
 
 ## 4. Ablauf des Workflows
 
-Das Diagramm oben zeigt den gesamten Ablauf, gelb markiert ist die Erweiterung. Die Quelle des Diagramms liegt in `screenshots/ablaufdiagramm.mmd`.
+Das Diagramm oben zeigt den gesamten Ablauf, gelb markiert ist die Erweiterung. Die Quelle des Diagramms liegt in `screenshots/ablaufdiagramm.mmd`, eine druckfertige Fassung in `screenshots/ablaufdiagramm.pdf`.
 
 ```mermaid
 flowchart LR
